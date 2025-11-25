@@ -1,1 +1,16 @@
 .env
+__pycache__/
+*.pdf
+*.log
+*_split/
+*_mds/
+LSAR_mds/
+pdf_to_md/__pycache__/
+noise_elimination/__pycache__/
+noise_elimination/configs/__pycache__/
+CUF.md
+CUF.pdf
+LSAR.md
+LSAR.pdf
+RI.md
+RI.pdf
