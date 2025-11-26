@@ -1,88 +1,112 @@
 # Smart PDF-to-Markdown Pipeline
 
-This project implements a high-fidelity, three-stage pipeline to convert complex PDF documents (specifically legal or technical texts like the *Ley de los Sistemas de Ahorro para el Retiro*) into structured, clean, and semantically rich Markdown files.
+This project implements a high-fidelity, four-stage pipeline to convert complex PDF documents into structured, clean, and semantically rich Markdown files.
 
-It leverages a **Hybrid Architecture**:
-1.  **Deterministic Extraction (PyMuPDF):** For 100% text accuracy.
-2.  **AI Visual Analysis (OpenAI GPT-4o):** To describe charts, diagrams, and tables that OCR misses.
-3.  **Semantic Cleaning & Restructuring:** To normalize headers, remove legal noise, and enforce hierarchy.
+## 🏗️ System Architecture & Data Flow
+
+Use this section to generate system diagrams.
+
+### **Step 1: Extraction**
+*   **Folder:** `1_pdf_to_md/`
+*   **Goal:** Convert PDF pages into raw text and analyze visuals.
+*   **Libraries:** 
+    *   `PyMuPDF` (fitz) - Text/Image extraction, Rendering.
+    *   `OpenAI SDK` (GPT-4o) - Visual analysis (Charts/Tables).
+    *   `Pydantic` - Data validation.
+    *   `Pillow` - Image processing.
+*   **Input:** `Original.pdf`
+*   **Process:**
+    1.  **Split:** PDF is split into 10-page chunks.
+    2.  **Extract:** Text blocks are extracted deterministically.
+    3.  **Render:** Tables/Figures are rendered as high-DPI images.
+    4.  **Analyze:** Images are sent to GPT-4o for description.
+    5.  **Merge:** All chunks are reassembled into one Markdown file.
+*   **Output:** `DOCNAME_output1.md` (Raw Markdown + Visual Descriptions)
 
 ---
 
-## 📋 Prerequisites
+### **Step 2: Denoise**
+*   **Folder:** `2_denoise/`
+*   **Goal:** Remove document-specific noise (headers, footers, repetitive artifacts).
+*   **Libraries:** 
+    *   `re` (Regex) - Pattern matching.
+    *   `logging` - Error tracking.
+*   **Input:** `DOCNAME_output1.md`
+*   **Process:**
+    1.  **Load:** Reads the raw Markdown.
+    2.  **Clean (LSAR):** Removes specific visual description placeholders (e.g., Aztec Eagle).
+    3.  **Clean (RI):** Removes specific footer patterns (e.g., "Página X de Y").
+*   **Output:** `DOCNAME_output2.md` (Cleaned Markdown)
+
+---
+
+### **Step 3: Restructure**
+*   **Folder:** `3_restructure/`
+*   **Goal:** Normalize hierarchy and integrate floating metadata.
+*   **Libraries:** 
+    *   `re` (Regex) - Advanced substitution.
+*   **Input:** `DOCNAME_output2.md`
+*   **Process:**
+    1.  **Hierarchy Promotion:** Converts Roman Numeral lines (`I.`, `II.`) into Markdown headers (`#### I.`).
+    2.  **Logic (LSAR Mode):** Finds floating "DOF" amendment notes and appends them to the preceding paragraph.
+    3.  **Logic (RI Mode):** Finds footnote lines at page bottoms and integrates them into the text body where referenced (`word.1` -> `word. (Note content)`).
+*   **Output:** `DOCNAME_final.md` (Structured Markdown)
+
+---
+
+### **Step 4: Split & Organize**
+*   **Folder:** `4_split/`
+*   **Goal:** Prepare files for RAG ingestion (Copilot Studio).
+*   **Libraries:** 
+    *   `re` (Regex) - Page delimiter detection.
+    *   `pathlib` - File system management.
+*   **Input:** `DOCNAME_final.md`
+*   **Process:**
+    1.  **Detect:** Finds `## Page X` headers.
+    2.  **Chunk:** Groups pages into sets of 10 (configurable).
+    3.  **Save:** Creates output folder `5_DOCNAME_splits/`.
+*   **Output:** `5_DOCNAME_splits/01_DOCNAME...md`, `02_DOCNAME...md` (Sequential chunks)
+
+---
+
+## 📋 Prerequisites & Setup
 
 1.  **Python 3.10+**
-2.  **OpenAI API Key** (Required for visual analysis and semantic cleaning)
-
-### Setup
-
-1.  Clone the repository.
-2.  Install dependencies:
+2.  **OpenAI API Key** (Required for Step 1)
+3.  **Installation:**
     ```bash
     pip install -r 1_pdf_to_md/requirements.txt
-    ```
-3.  **Crucial:** Create a `.env` file in the root directory:
-    ```env
-    OPENAI_API_KEY=sk-your-key-here...
+    # Create .env file with OPENAI_API_KEY=...
     ```
 
----
+## 💻 Usage Examples
 
-## 🚀 Pipeline Stages
-
-The project is organized into three sequential folders, representing the processing flow.
-
-### 📁 1_pdf_to_md (Extraction)
-*Converts raw PDF pages into raw Markdown with visual descriptions.*
-
-*   **Key Features:**
-    *   Splits large PDFs into 10-page chunks for memory efficiency.
-    *   Extracts text programmatically (no hallucinations).
-    *   Detects images/tables, renders them to high-DPI PNGs, and sends them to **GPT-4o** for description.
-    *   Deduplicates recurring visuals (e.g., logos/headers) to save API costs.
-    *   Merges everything back into a single file with correct page re-indexing.
-
-**Usage:**
+### Processing 'LSAR.pdf'
 ```bash
-# Process a single large PDF
-python 1_pdf_to_md/pdf_to_md.py input.pdf --output output_raw.md
+# 1. Extract
+python 1_pdf_to_md/pdf_to_md.py LSAR.pdf
+
+# 2. Denoise
+python 2_denoise/LSAR/denoise_lsar.py LSAR_output1.md --output LSAR_output2.md
+
+# 3. Restructure
+python 3_restructure/restructure.py LSAR_output2.md --output LSAR_final.md --mode lsar
+
+# 4. Split
+python 4_split/split_markdown.py LSAR_final.md
 ```
 
----
-
-### 📁 2_noise_elimination (Cleaning)
-*Removes headers, footers, legal amendment notes, and repetitive noise.*
-
-*   **Key Features:**
-    *   **Deterministic Cleaning:** Uses Regex and exact string matching to instantly strip known noise (e.g., "Reformada DOF 10-12-2002").
-    *   **Config Profiles:** Loads document-specific rules (e.g., `configs/lsar.py`) for tailored cleaning.
-    *   **LLM Cleaning:** (Optional) Uses GPT-4o to semantically clean text based on natural language prompts.
-
-**Usage:**
+### Processing 'RI.pdf'
 ```bash
-# Clean using the LSAR profile
-python 2_noise_elimination/clean_md.py output_raw.md --output output_clean.md --config lsar
+# 1. Extract
+python 1_pdf_to_md/pdf_to_md.py RI.pdf
+
+# 2. Denoise
+python 2_denoise/RI/denoise_ri.py RI_output1.md --output RI_output2.md
+
+# 3. Restructure
+python 3_restructure/restructure.py RI_output2.md --output RI_final.md --mode ri
+
+# 4. Split
+python 4_split/split_markdown.py RI_final.md
 ```
-
----
-
-### 📁 3_restructure (Structuring)
-*Normalizes the Markdown hierarchy (Titles -> Chapters -> Articles).*
-
-*   **Key Features:**
-    *   Uses LLM to enforce a strict header hierarchy (e.g., `# TITLE`, `## CHAPTER`, `### ARTICLE`).
-    *   Fixes broken headers or indentation issues.
-
-**Usage:**
-```bash
-python 3_restructure/restructure_md.py output_clean.md --output final_document.md
-```
-
----
-
-## 🛠️ Configuration
-
-*   **Extraction Settings:** `1_pdf_to_md/config1.py` (Image resolution, header tolerance).
-*   **Cleaning Rules:** `2_noise_elimination/configs/` (Add new files here for different document types).
-*   **Structure Rules:** `3_restructure/config3.py` (Define your target hierarchy).
-

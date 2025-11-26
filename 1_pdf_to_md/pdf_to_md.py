@@ -5,7 +5,16 @@ import shutil
 import fitz  # pymupdf
 import subprocess
 import sys
-from .config1 import config1
+import os
+
+# Add the current directory to sys.path to allow importing config1 when running as a script
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+try:
+    from config1 import config1
+except ImportError:
+    # Fallback if running from root
+    from .config1 import config1
 
 # Configure Logging
 logging.basicConfig(
@@ -67,7 +76,7 @@ def run_pipeline(input_dir: str, output_dir: str):
     """
     logger.info("Starting Batch Processing...")
     cmd = [
-        sys.executable, "main.py",
+        sys.executable, os.path.join(os.path.dirname(__file__), "main.py"),
         input_dir,
         "--output", output_dir
     ]
@@ -86,7 +95,7 @@ def merge_results(md_dir: str, final_output: str):
     logger.info(f"Merging MD files into {final_output}...")
     
     cmd = [
-        sys.executable, "merge_mds.py",
+        sys.executable, os.path.join(os.path.dirname(__file__), "merge_mds.py"),
         md_dir,
         "--output", final_output
     ]
@@ -101,7 +110,7 @@ def merge_results(md_dir: str, final_output: str):
 def main():
     parser = argparse.ArgumentParser(description="End-to-End PDF-to-Markdown Orchestrator")
     parser.add_argument("input_pdf", help="Path to single input PDF file")
-    parser.add_argument("--output", help="Path to final output Markdown file", default="output.md")
+    parser.add_argument("--output", help="Path to final output Markdown file. Defaults to {input_filename}_output1.md")
     parser.add_argument("--keep_temps", action="store_true", help="Do not delete temporary split folders")
     
     args = parser.parse_args()
@@ -111,6 +120,11 @@ def main():
         return
 
     base_name = os.path.splitext(os.path.basename(args.input_pdf))[0]
+    
+    # Determine output path
+    final_output = args.output
+    if not final_output:
+        final_output = f"{base_name}_output1.md"
     
     # temporary directories
     split_dir = f"{base_name}_split"
@@ -124,9 +138,9 @@ def main():
         run_pipeline(split_dir, md_dir)
 
         # 3. Merge Results
-        merge_results(md_dir, args.output)
+        merge_results(md_dir, final_output)
 
-        logger.info(f"SUCCESS: Final markdown saved to {args.output}")
+        logger.info(f"SUCCESS: Final markdown saved to {final_output}")
 
         # 4. Cleanup
         if not args.keep_temps:

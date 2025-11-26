@@ -1,7 +1,12 @@
 from enum import Enum
 from typing import Optional, Any
 from pydantic import BaseModel
-from ..config1 import config1
+try:
+    from ..config1 import config1
+except ImportError:
+    # Fallback for when running via main.py where sys.path has 1_pdf_to_md
+    import sys
+    from config1 import config1
 
 class BlockType(str, Enum):
     TEXT = "text"

@@ -45,7 +45,10 @@ class LayoutCleaner:
                 
                 # Flatten text
                 text = " ".join([span["text"] for line in block["lines"] for span in line["spans"]]).strip()
-                if len(text) < 4: continue # Ignore extremely short snippets (e.g. page numbers might be caught elsewhere)
+                
+                # REMOVED: if len(text) < 4: continue
+                # Reason: Superscript numbers are small (len < 4) but are crucial content,
+                # not necessarily noise. We should rely on position and repetition, not length.
 
                 bbox = block["bbox"] # [x0, y0, x1, y1]
                 y0, y1 = bbox[1], bbox[3]

@@ -1,7 +1,11 @@
 import logging
 import base64
 from openai import OpenAI
-from ..config1 import config1
+try:
+    from ..config1 import config1
+except ImportError:
+    import sys
+    from config1 import config1
 
 logger = logging.getLogger(__name__)
 

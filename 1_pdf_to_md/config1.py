@@ -3,6 +3,8 @@ from pydantic import BaseModel
 class Config1(BaseModel):
     """
     Configuration for PDF to Markdown extraction (pdf_to_md folder).
+    This is the default/base configuration.
+    For specific documents, values can be overridden at runtime or by creating new instances.
     """
     # Extractor Settings
     HEADER_FOOTER_TOLERANCE: float = 0.10  # Top/Bottom 10%
@@ -25,5 +27,5 @@ class Config1(BaseModel):
         "Be literal. Do not hallucinate data not present in the pixels."
     )
 
+# Default Instance
 config1 = Config1()
-

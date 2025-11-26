@@ -1,4 +1,9 @@
+import sys
 import os
+
+# Add the current directory to sys.path to allow relative imports when running as a script
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
 import argparse
 import logging
 import time
