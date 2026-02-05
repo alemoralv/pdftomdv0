@@ -4,8 +4,6 @@ This project implements a high-fidelity, four-stage pipeline to convert complex 
 
 ## 🏗️ System Architecture & Data Flow
 
-Use this section to generate system diagrams.
-
 ### **Step 1: Extraction**
 *   **Folder:** `1_pdf_to_md/`
 *   **Goal:** Convert PDF pages into raw text and analyze visuals.
@@ -22,6 +20,15 @@ Use this section to generate system diagrams.
     4.  **Analyze:** Images are sent to GPT-4o for description.
     5.  **Merge:** All chunks are reassembled into one Markdown file.
 *   **Output:** `DOCNAME_output1.md` (Raw Markdown + Visual Descriptions)
+
+---
+
+### **Alternative Step 1: OCR Vision (for CUF/Complex Layouts)**
+*   **Script:** `1_pdf_to_md/ocr_cuf.py`
+*   **Goal:** Pure Vision-based extraction for documents with complex footnotes/layouts (e.g., CUF).
+*   **Input:** `CUF.pdf`
+*   **Process:** Converts pages to images and sends full page to GPT-4o with specific structural instructions.
+*   **Output:** `CUF_output.md` (Fully structured, skipping Stages 2 & 3).
 
 ---
 
@@ -109,4 +116,13 @@ python 3_restructure/restructure.py RI_output2.md --output RI_final.md --mode ri
 
 # 4. Split
 python 4_split/split_markdown.py RI_final.md
+```
+
+### Processing 'CUF.pdf' (Vision/OCR Method)
+```bash
+# 1. OCR & Transcribe (Skips Denoise/Restructure as prompt handles it)
+python 1_pdf_to_md/ocr_cuf.py CUF.pdf --output CUF_final.md
+
+# 2. Split
+python 4_split/split_markdown.py CUF_final.md
 ```
